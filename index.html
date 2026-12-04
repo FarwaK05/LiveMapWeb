@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live SOS Tracker</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: #121212; color: #fff; }
+    #topbar {
+      height: 54px;
+      padding: 0 16px;
+      background: #c62828;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 14px;
+    }
+    #map { height: calc(100vh - 54px); width: 100%; }
+  </style>
+</head>
+<body>
+  <div id="topbar">
+    <strong>LIVE SOS LOCATION</strong>
+    <span id="status">Connecting...</span>
+  </div>
+  <div id="map"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+    import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyBzCEtgMcr_GoKStIW0UuUGV4Ktcj6EPX0",
+      authDomain: "trysmsalert.firebaseapp.com",
+      databaseURL: "https://trysmsalert-default-rtdb.firebaseio.com",
+      projectId: "trysmsalert",
+      storageBucket: "trysmsalert.firebasestorage.app",
+      messagingSenderId: "198399072256",
+      appId: "1:198399072256:web:305521c794c2dc28f660e5",
+      measurementId: "G-2ES8W9R80C"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+
+    const params = new URLSearchParams(window.location.search);
+    const trackId = params.get("id");
+    const statusEl = document.getElementById("status");
+
+    const map = L.map("map").setView([34.0187, 72.9137], 15);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: "&copy; OpenStreetMap contributors"
+    }).addTo(map);
+
+    let marker = null;
+    let pathCoords = [];
+    let pathLine = L.polyline([], { color: "#d32f2f", weight: 4 }).addTo(map);
+
+    if (!trackId) {
+      statusEl.textContent = "No Track ID in link";
+    } else {
+      const locationRef = ref(db, "live_alerts/" + trackId);
+
+      onValue(locationRef, (snapshot) => {
+        const data = snapshot.val();
+        if (!data) {
+          statusEl.textContent = "Waiting for GPS...";
+          return;
+        }
+
+        const lat = data.latitude;
+        const lng = data.longitude;
+        const updatedTime = new Date(data.timestamp).toLocaleTimeString();
+
+        statusEl.textContent = `Live • Updated ${updatedTime}`;
+        pathCoords.push([lat, lng]);
+        pathLine.setLatLngs(pathCoords);
+
+        if (!marker) {
+          marker = L.marker([lat, lng]).addTo(map).bindPopup("Live SOS Location").openPopup();
+          map.setView([lat, lng], 17);
+        } else {
+          marker.setLatLng([lat, lng]);
+          map.panTo([lat, lng]);
+        }
+      });
+    }
+  </script>
+</body>
+</html>
